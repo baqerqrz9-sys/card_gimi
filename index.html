@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Radiotherapy Final 30 — Smooth 3D Flashcards</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f6f8fb;
+      --ink: #172233;
+      --muted: #5d6e87;
+      --primary: #244061;
+      --primary-2: #355a85;
+      --accent: #a66a32;
+      --accent-glow: rgba(166, 106, 50, 0.35);
+      --ok: #1d8358;
+      --ok-neon: #22c55e;
+      --bad: #c03434;
+      --bad-neon: #ef4444;
+      --skip: #475569;
+      --border: #d2dceb;
+      --shadow: 0 18px 42px rgba(23, 34, 51, 0.12);
+      --exam-font: "Times New Roman", Georgia, "Liberation Serif", serif;
+      --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--ui-font);
+      background:
+        radial-gradient(circle at 88% 12%, rgba(166,106,50,0.11), transparent 34%),
+        radial-gradient(circle at 12% 86%, rgba(36,64,97,0.13), transparent 38%),
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,0.65), transparent 65%),
+        var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .ambient-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(55px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.42;
+      animation: orbDrift 12s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 220px; height: 220px; background: rgba(36,64,97,0.18); top: -40px; right: -40px; }
+    .orb-2 { width: 200px; height: 200px; background: rgba(166,106,50,0.16); bottom: -30px; left: -40px; animation-delay: -5s; }
+    @keyframes orbDrift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-22px, 18px) scale(1.12); }
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px 12px;
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Top Bar */
+    .icon-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.95);
+      box-shadow: 0 8px 24px rgba(23, 34, 51, 0.08), inset 0 1px 0 rgba(255,255,255,1);
+      border-radius: 18px;
+      padding: 6px 10px;
+      flex-shrink: 0;
+    }
+    .icon-group { display: flex; align-items: center; gap: 7px; }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 3px 10px rgba(23,34,51,0.05);
+      transition: transform 0.16s ease, background 0.18s ease, color 0.18s ease;
+    }
+    .icon-btn:active { transform: scale(0.86); }
+    .icon-btn.muted { background: #fdecec; border-color: #e6a4a4; color: var(--bad); }
+
+    .badge-dot {
+      position: absolute;
+      top: -5px;
+      left: -5px;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--bad);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(192, 52, 52, 0.4);
+    }
+    .badge-dot.zero { background: #94a3b8; box-shadow: none; }
+
+    .bar-mid {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .streak-pill {
+      background: linear-gradient(135deg, #fff5e6, #fde4be);
+      border: 1px solid #e6c69f;
+      color: #7c4f27;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      display: none;
+      box-shadow: 0 2px 8px rgba(166,106,50,0.16);
+      transition: transform 0.25s cubic-bezier(0.22,1,0.36,1);
+    }
+    .streak-pill.bump { transform: scale(1.25); }
+
+    .session-prog-wrap {
+      height: 5px;
+      background: rgba(210,220,235,0.65);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: none;
+    }
+    .session-prog-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--accent), var(--ok-neon));
+      transition: width 0.45s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    /* Screens */
+    .screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      animation: screenIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .screen.active { display: flex; }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.9);
+      border-radius: 24px;
+      padding: 16px 15px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* Home */
+    .hero-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 8px 0 4px; }
+    .muscle-badge {
+      width: 82px; height: 82px; border-radius: 26px;
+      background: linear-gradient(135deg, #244061, #a66a32);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 2.4rem;
+      box-shadow: 0 14px 30px rgba(36, 64, 97, 0.32), inset 0 2px 0 rgba(255,255,255,0.35);
+      animation: floatGentle 3s ease-in-out infinite;
+    }
+    @keyframes floatGentle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .hero-box h1 { margin: 0; font-size: 1.3rem; color: var(--primary); }
+
+    .section-label {
+      font-size: 0.82rem; font-weight: 800; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .seg-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .seg-btn {
+      padding: 10px 6px; border-radius: 13px; border: 1.5px solid var(--border);
+      background: var(--surface-2); font-weight: 800; font-size: 0.85rem; color: var(--ink); cursor: pointer;
+    }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #b8773a, #945b25);
+      color: #fff; border-color: #945b25; box-shadow: 0 6px 16px var(--accent-glow);
+    }
+    .quick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .quick-btn {
+      padding: 8px 10px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface); font-weight: 800; font-size: 0.78rem; color: var(--primary); cursor: pointer;
+    }
+    .quick-btn.resume-btn {
+      background: linear-gradient(135deg, #1d8358, #146342);
+      color: #fff; border-color: #146342;
+    }
+    .lec-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .lec-chip {
+      border: 1.5px solid var(--border); background: var(--surface-2); border-radius: 13px;
+      padding: 11px 4px; text-align: center; cursor: pointer; font-weight: 800; font-size: 0.88rem; color: var(--muted);
+    }
+    .lec-chip.selected {
+      background: linear-gradient(135deg, #244061, #365c87);
+      color: #fff; border-color: #244061; box-shadow: 0 6px 14px rgba(36, 64, 97, 0.28);
+    }
+    .start-btn {
+      width: 100%; padding: 15px; border-radius: 17px; border: none;
+      background: linear-gradient(135deg, #244061, #a66a32);
+      color: #fff; font-size: 1.04rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 12px 26px rgba(36, 64, 97, 0.30); margin-top: auto;
+    }
+
+    /* ================= QUIZ STAGE & SMOOTH 3D DUAL-FACE CARD ================= */
+    .quiz-stage-wrap {
+      flex: 1; min-height: 0; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+
+    .floating-bomb {
+      position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 25;
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px;
+      background: rgba(255,255,255,0.96); border: 1.5px solid #e2b47c;
+      box-shadow: 0 8px 20px rgba(23,34,51,0.12); font-weight: 800; font-size: 0.88rem;
+      color: var(--primary); font-variant-numeric: tabular-nums; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .floating-bomb.hidden { opacity: 0; transform: translateX(-50%) scale(0.75); }
+    .floating-bomb.danger {
+      background: #fff0f0; border-color: var(--bad-neon); color: var(--bad);
+      box-shadow: 0 8px 22px rgba(239,68,68,0.35);
+      animation: bombPulse 0.65s ease-in-out infinite alternate;
+    }
+    @keyframes bombPulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.08); }
+    }
+
+    /* Floating HUD event banner (enters & exits smoothly) */
+    .floating-hud {
+      position: absolute; top: 38px; left: 50%;
+      transform: translate(-50%, -14px) scale(0.92);
+      z-index: 26; pointer-events: none; opacity: 0;
+      padding: 6px 16px; border-radius: 999px; font-size: 0.84rem; font-weight: 800;
+      color: #fff; background: rgba(36, 64, 97, 0.94);
+      box-shadow: 0 10px 24px rgba(23,34,51,0.22);
+      transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.22,1,0.36,1);
+      white-space: nowrap;
+    }
+    .floating-hud.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .floating-hud.ok { background: linear-gradient(135deg, #1d8358, #22c55e); }
+    .floating-hud.bad { background: linear-gradient(135deg, #b02a2a, #ef4444); }
+    .floating-hud.skip { background: linear-gradient(135deg, #334155, #64748b); }
+
+    /* Side Arc Zones (Live preview during drag & swipe) */
+    .arc-zone {
+      position: fixed; top: 50%; width: 62px; height: 165px; transform: translateY(-50%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      font-size: 1.5rem; font-weight: 800; pointer-events: none; z-index: 3;
+      opacity: 0.22; transition: opacity 0.14s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .arc-right {
+      right: 4px; color: var(--ok);
+      background: radial-gradient(circle at right, rgba(34,197,94,0.28), transparent 74%);
+      border-radius: 95px 0 0 95px;
+    }
+    .arc-left {
+      left: 4px; color: var(--bad);
+      background: radial-gradient(circle at left, rgba(239,68,68,0.28), transparent 74%);
+      border-radius: 0 95px 95px 0;
+    }
+    .arc-label { font-size: 0.68rem; }
+
+    .card-stage {
+      width: 100%; height: 100%; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      perspective: 1600px; padding: 38px 10px 6px;
+    }
+
+    /* Stacked 3D background papers */
+    .stack-card {
+      position: absolute; width: 82%; max-width: 510px; height: 54%; min-height: 215px; max-height: 350px;
+      border-radius: 26px; background: linear-gradient(145deg, #f9fbfe, #e9eff7);
+      border: 1.5px solid rgba(210,220,235,0.9); box-shadow: 0 12px 26px rgba(23,34,51,0.08);
+      pointer-events: none; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.35s ease;
+    }
+    .stack-left { transform: translate3d(-24px, 10px, -90px) rotate(-6deg) scale(0.92); opacity: 0.85; z-index: 1; }
+    .stack-right { transform: translate3d(24px, 10px, -90px) rotate(6deg) scale(0.92); opacity: 0.85; z-index: 1; }
+    .stack-back { transform: translate3d(0, 16px, -140px) scale(0.88); opacity: 0.62; z-index: 0; }
+    .stage-expanded .stack-left, .stage-expanded .stack-right, .stage-expanded .stack-back {
+      opacity: 0.14; transform: scale(0.84);
+    }
+
+    /* Outer position/drag/exit shell (no backface-visibility here) */
+    .card-shell {
+      width: 88%; max-width: 540px; height: 58%; min-height: 225px; max-height: 370px;
+      position: relative; z-index: 5; border-radius: 26px;
+      touch-action: pan-y; cursor: grab;
+      transition:
+        width 0.48s cubic-bezier(0.2, 0.9, 0.25, 1),
+        height 0.48s cubic-bezier(0.2, 0.9, 0.25, 1),
+        max-width 0.48s cubic-bezier(0.2, 0.9, 0.25, 1),
+        max-height 0.48s cubic-bezier(0.2, 0.9, 0.25, 1),
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.38s ease;
+    }
+    .card-shell.dragging { transition: none; cursor: grabbing; }
+    .card-shell.expanded {
+      width: 100%; max-width: 740px; height: 100%; max-height: 100%;
+    }
+
+    /* Inner 3D rotator with TWO separate faces (ZERO flicker / ZERO eye strain) */
+    .card-3d {
+      width: 100%; height: 100%; position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 26px;
+      box-shadow: 0 22px 46px rgba(23, 34, 51, 0.15);
+    }
+    .card-shell.flipped .card-3d { transform: rotateY(180deg); }
+
+    .card-face {
+      position: absolute; inset: 0; border-radius: 26px;
+      background: var(--surface); backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.9);
+    }
+    .card-face.back { transform: rotateY(180deg); }
+
+    /* Live drag tint overlays on front face */
+    .drag-tint {
+      position: absolute; inset: 0; border-radius: 26px; pointer-events: none; opacity: 0;
+      transition: opacity 0.12s ease; z-index: 6;
+    }
+    .drag-tint.ok { background: radial-gradient(circle at right, rgba(34,197,94,0.28), transparent 75%); }
+    .drag-tint.bad { background: radial-gradient(circle at left, rgba(239,68,68,0.28), transparent 75%); }
+
+    /* Full Perimeter SVG 3D Neon Fuse */
+    .fuse-svg {
+      position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px);
+      pointer-events: none; z-index: 12; overflow: visible;
+    }
+    .fuse-bg-rect { fill: none; stroke: rgba(203,213,225,0.52); stroke-width: 4; }
+    .fuse-progress-rect {
+      fill: none; stroke: url(#fuseGrad); stroke-width: 5.5; stroke-linecap: round;
+      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.65));
+      transition: stroke-dashoffset 0.35s linear;
+    }
+    .fuse-progress-rect.danger {
+      stroke: url(#fuseDangerGrad);
+      filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.92));
+    }
+
+    /* Entry & Exit Animations */
+    .card-shell.enter-anim { animation: cardEnterSmooth 0.42s cubic-bezier(0.2, 0.9, 0.25, 1); }
+    @keyframes cardEnterSmooth {
+      0% { opacity: 0; transform: translate3d(0, 26px, -60px) scale(0.92); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .card-shell.exit-ok {
+      pointer-events: none;
+      transform: translate3d(120vw, -36px, 0) rotate(24deg) scale(0.76) !important;
+      opacity: 0 !important;
+    }
+    .card-shell.exit-bad {
+      pointer-events: none;
+      transform: translate3d(-120vw, -36px, 0) rotate(-24deg) scale(0.76) !important;
+      opacity: 0 !important;
+    }
+    .card-shell.exit-skip {
+      pointer-events: none;
+      transform: translate3d(0, -55px, -120px) scale(0.78) !important;
+      opacity: 0 !important;
+    }
+
+    .card-body {
+      flex: 1; min-height: 0; padding: 20px 22px 16px;
+      display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .exam-q {
+      font-family: var(--exam-font); direction: ltr; text-align: left;
+      font-size: clamp(1.18rem, 3.5vw, 1.44rem); line-height: 1.66;
+      color: #16202c; margin: auto 0; white-space: pre-line;
+    }
+    .answer-stack { display: flex; flex-direction: column; gap: 11px; }
+    .model-box {
+      background: #f5f8fc; border: 1px solid #d4dfec; border-radius: 15px; padding: 13px 15px;
+      font-family: var(--exam-font); direction: ltr; text-align: left; font-size: 1.05rem;
+      line-height: 1.58; color: #132030; white-space: pre-line;
+    }
+    .model-label {
+      font-family: var(--ui-font); font-size: 0.72rem; font-weight: 800; color: var(--primary);
+      text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px;
+    }
+    .ar-box {
+      background: #fcfaf6; border: 1px solid #e7d6c0; border-radius: 15px; padding: 10px 13px;
+      direction: rtl; text-align: right; font-size: 0.92rem; line-height: 1.58; color: #3d2c1b;
+    }
+    .ar-box strong { color: #7c4f27; display: block; font-size: 0.78rem; margin-bottom: 2px; }
+    .kw-row { display: flex; flex-wrap: wrap; gap: 6px; direction: ltr; }
+    .kw-pill {
+      background: #eef4fb; border: 1px solid #c9d9eb; color: var(--primary);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+    }
+    .tap-hint { text-align: center; font-size: 0.78rem; color: var(--muted); padding-top: 8px; flex-shrink: 0; }
+
+    /* Bottom Action Controls (Skip + OK + BAD) */
+    .controls {
+      display: grid; grid-template-columns: 0.95fr 1.15fr 1.15fr; gap: 8px;
+      flex-shrink: 0; padding-top: 4px;
+    }
+    .ctrl-btn {
+      padding: 13px 8px; border-radius: 15px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 0.92rem; font-weight: 800; cursor: pointer;
+      color: var(--ink); box-shadow: 0 6px 16px rgba(23,34,51,0.06);
+      transition: transform 0.14s ease;
+    }
+    .ctrl-btn:active { transform: scale(0.93); }
+    .ctrl-btn.skip { background: #eef2f7; color: var(--skip); border-color: #cbd5e1; }
+    .ctrl-btn.ok {
+      background: linear-gradient(135deg, #229966, #19784f);
+      color: #fff; border-color: #19784f; box-shadow: 0 8px 20px rgba(29, 131, 88, 0.28);
+    }
+    .ctrl-btn.bad {
+      background: linear-gradient(135deg, #d63d3d, #b02a2a);
+      color: #fff; border-color: #b02a2a; box-shadow: 0 8px 20px rgba(192, 52, 52, 0.28);
+    }
+
+    /* Celebration Overlay (Every 2 correct) */
+    #celebrate-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.68); backdrop-filter: blur(8px);
+      z-index: 80; display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+    }
+    #celebrate-overlay.show { opacity: 1; pointer-events: auto; }
+    .celebrate-card {
+      background: linear-gradient(145deg, #ffffff, #f8fafd); border: 2px solid #e5c38b;
+      border-radius: 30px; padding: 24px 34px; text-align: center;
+      box-shadow: 0 28px 65px rgba(36,64,97,0.22);
+      transform: scale(0.75); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #celebrate-overlay.show .celebrate-card { transform: scale(1); }
+    .clap-emoji { font-size: 3.3rem; display: inline-block; animation: clapBounce 0.45s ease-in-out infinite alternate; }
+    @keyframes clapBounce {
+      0% { transform: scale(0.95) rotate(-7deg); }
+      100% { transform: scale(1.18) rotate(7deg); }
+    }
+    .celebrate-title { margin: 8px 0 4px; font-size: 1.4rem; font-weight: 900; color: var(--primary); }
+    .celebrate-sub { margin: 0; font-size: 0.9rem; color: #8a5624; font-weight: 700; }
+
+    #confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
+    .confetti-piece {
+      position: absolute; top: -16px; width: 10px; height: 16px; border-radius: 3px;
+      animation: fallConfetti var(--dur, 1.3s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fallConfetti {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(var(--dx, 0px), 95vh, 0) rotate(var(--rot, 600deg)); opacity: 0; }
+    }
+
+    /* Mistakes Manager */
+    .mistake-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 15px;
+      padding: 12px 13px; display: flex; gap: 10px; align-items: flex-start;
+    }
+    .m-check { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--primary); flex-shrink: 0; }
+    .m-content { flex: 1; min-width: 0; }
+    .m-q { font-family: var(--exam-font); direction: ltr; text-align: left; font-weight: 700; font-size: 0.96rem; margin-bottom: 5px; }
+    .m-a { font-family: var(--exam-font); direction: ltr; text-align: left; font-size: 0.9rem; color: #334155; white-space: pre-line; }
+    .m-del {
+      border: 1px solid #e6b4b4; background: #fdecec; color: var(--bad);
+      border-radius: 10px; width: 34px; height: 34px; cursor: pointer; flex-shrink: 0;
+    }
+
+    /* Summary */
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 14px; text-align: center;
+    }
+    .stat-card strong { display: block; font-size: 1.45rem; color: var(--primary); }
+    .stat-card span { font-size: 0.78rem; color: var(--muted); }
+
+    #print-area { display: none; }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .app, #confetti-layer, #celebrate-overlay, .arc-zone, .ambient-orb { display: none !important; }
+      #print-area { display: block; padding: 10px; direction: ltr; font-family: "Times New Roman", Georgia, serif; }
+      .p-item { border-bottom: 1px solid #cbd5e1; padding: 10px 0; break-inside: avoid; }
+      .p-q { font-weight: 700; font-size: 12pt; margin-bottom: 4px; }
+      .p-a { font-size: 11pt; white-space: pre-line; color: #111; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <div id="confetti-layer"></div>
+  <div id="print-area"></div>
+
+  <div id="celebrate-overlay">
+    <div class="celebrate-card">
+      <div class="clap-emoji" id="cel-emoji">👏🔥</div>
+      <div class="celebrate-title" id="cel-title">عاشت إيدك!</div>
+      <div class="celebrate-sub" id="cel-sub">سلسلة إجابات صحيحة</div>
+    </div>
+  </div>
+
+  <div class="arc-zone arc-right" id="arc-right" style="display:none;">
+    <span>✓</span>
+    <span class="arc-label">حفظ</span>
+  </div>
+  <div class="arc-zone arc-left" id="arc-left" style="display:none;">
+    <span>🗑</span>
+    <span class="arc-label">خطأ</span>
+  </div>
+
+  <div class="app">
+    <header class="icon-bar">
+      <div class="icon-group">
+        <button class="icon-btn" id="home-btn" title="الرئيسية" onclick="navTo('home')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5"></path>
+            <path d="M5 9.5V20h14V9.5"></path>
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="mistakes-btn" title="ملف الأخطاء" onclick="openMistakes()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+          <span class="badge-dot zero" id="mistakes-count">0</span>
+        </button>
+      </div>
+
+      <div class="bar-mid">
+        <span id="counter-txt">تحدى نفسك</span>
+        <span class="streak-pill" id="streak-pill">🔥 0</span>
+      </div>
+
+      <div class="icon-group">
+        <button class="icon-btn" id="sound-btn" title="الصوت" onclick="toggleSound(this)">
+          <svg id="sound-on-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path d="M19 5a9 9 0 0 1 0 14"></path>
+          </svg>
+          <svg id="sound-off-svg" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="session-prog-wrap" id="session-prog-wrap">
+      <div class="session-prog-fill" id="session-prog-fill"></div>
+    </div>
+
+    <!-- Home -->
+    <section id="screen-home" class="screen active">
+      <div class="panel">
+        <div class="hero-box">
+          <div class="muscle-badge">💪</div>
+          <h1>تحدى نفسك</h1>
+        </div>
+
+        <div class="section-label"><span>1. اختر الوقت لكل سؤال</span></div>
+        <div class="seg-row">
+          <button class="seg-btn" data-sec="60" onclick="pickTimer(this, 60)">1:00</button>
+          <button class="seg-btn active" data-sec="120" onclick="pickTimer(this, 120)">2:00</button>
+          <button class="seg-btn" data-sec="180" onclick="pickTimer(this, 180)">3:00</button>
+          <button class="seg-btn" data-sec="0" onclick="pickTimer(this, 0)">∞</button>
+        </div>
+
+        <div class="section-label">
+          <span>2. حدّد المحاضرات</span>
+          <span id="sel-count-label">8 محددة</span>
+        </div>
+        <div class="quick-row">
+          <button class="quick-btn" onclick="quickSelect([1,2,3,4])">1 - 4</button>
+          <button class="quick-btn" onclick="quickSelect([5,6,7,8])">5 - 8</button>
+          <button class="quick-btn" onclick="quickSelect([1,2,3,4,5,6,7,8])">ALL</button>
+        </div>
+        <div class="lec-grid" id="lec-grid"></div>
+
+        <button class="start-btn" onclick="startChallenge()">ابدأ التحدي العشوائي</button>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section id="screen-quiz" class="screen" style="gap:6px;">
+      <div class="quiz-stage-wrap">
+        <div class="floating-bomb hidden" id="floating-bomb">
+          <span>💣</span>
+          <span id="timer-num">02:00</span>
+        </div>
+        <div class="floating-hud" id="floating-hud"></div>
+
+        <div class="card-stage" id="card-stage">
+          <div class="stack-card stack-back"></div>
+          <div class="stack-card stack-left"></div>
+          <div class="stack-card stack-right"></div>
+
+          <div class="card-shell" id="card-shell">
+            <div class="card-3d" id="card-3d">
+              <!-- FRONT FACE (Question) -->
+              <div class="card-face front">
+                <div class="drag-tint ok" id="tint-ok"></div>
+                <div class="drag-tint bad" id="tint-bad"></div>
+                <svg class="fuse-svg" id="fuse-svg-front" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="fuseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#f59e0b" />
+                      <stop offset="50%" stop-color="#ea580c" />
+                      <stop offset="100%" stop-color="#244061" />
+                    </linearGradient>
+                    <linearGradient id="fuseDangerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#facc15" />
+                      <stop offset="50%" stop-color="#f97316" />
+                      <stop offset="100%" stop-color="#ef4444" />
+                    </linearGradient>
+                  </defs>
+                  <rect class="fuse-bg-rect" x="4" y="4" width="992" height="992" rx="68" ry="68" pathLength="1000" />
+                  <rect class="fuse-progress-rect fuse-rect-sync" x="4" y="4" width="992" height="992" rx="68" ry="68" pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="0" />
+                </svg>
+                <div class="card-body" id="card-front-body"></div>
+              </div>
+
+              <!-- BACK FACE (Answer) -->
+              <div class="card-face back">
+                <div class="card-body" id="card-back-body"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl-btn skip" onclick="skipCard()">Skip ⏭</button>
+        <button class="ctrl-btn ok" onclick="markAnswer(true)">صح ✓</button>
+        <button class="ctrl-btn bad" onclick="markAnswer(false)">خطأ ✕</button>
+      </div>
+    </section>
+
+    <!-- Mistakes -->
+    <section id="screen-mistakes" class="screen">
+      <div class="panel">
+        <div class="section-label">
+          <span style="font-size:1rem; color:var(--primary);">ملف الأخطاء</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="quick-btn resume-btn" id="return-card-btn" style="display:none;" onclick="returnToActiveCard()">رجوع للبطاقة</button>
+            <button class="quick-btn" style="background:var(--primary); color:#fff; border-color:var(--primary);" onclick="practiceMistakes()">اختبرني بها</button>
+            <button class="quick-btn" onclick="exportSelectedPDF()">تصدير المحدد PDF</button>
+          </div>
+        </div>
+        <div id="mistakes-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- Summary -->
+    <section id="screen-summary" class="screen">
+      <div class="panel">
+        <div class="hero-box">
+          <div class="muscle-badge">🏆</div>
+          <h1>انتهى التحدي!</h1>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><strong id="st-ok">0</strong><span>إجابات صحيحة</span></div>
+          <div class="stat-card"><strong id="st-bad">0</strong><span>أخطاء مسجلة</span></div>
+          <div class="stat-card"><strong id="st-avg">0s</strong><span>متوسط الوقت/سؤال</span></div>
+          <div class="stat-card"><strong id="st-best">0</strong><span>أعلى سلسلة</span></div>
+        </div>
+        <button class="start-btn" onclick="navTo('home')">تحدٍ جديد</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const LECTURES = [{"id": 1, "name": "Introduction to Radiation Therapy"}, {"id": 2, "name": "Radiation Biology"}, {"id": 3, "name": "Exposure and Absorbed Dose"}, {"id": 4, "name": "Radiation Interactions with Human Cells"}, {"id": 5, "name": "Free Radicals and Cancer"}, {"id": 6, "name": "Principles of Radiation Therapy"}, {"id": 7, "name": "Radiation Sources & Treatment Machines"}, {"id": 8, "name": "Simulation & Treatment Planning"}];
+    const QUESTIONS = [{"lec": 1, "id": "Q430", "ref": "PDF pp. 17-19 (p.1)", "q": "Q430. Compare the location of the radiation source and the determinant of dose localization in EBRT, brachytherapy and systemic radionuclide therapy.", "a": "EBRT: An external source delivers directed and shaped beams.\nBrachytherapy: The source is within or near the target, with rapid dose fall-off.\nSystemic radionuclide therapy: The administered radionuclide localizes according to biological uptake and distribution.", "ar": "قارن بين موقع المصدر الإشعاعي والعامل المحدد لتمركز الجرعة في العلاج الخارجي (EBRT) والموضعي/الداخلي (Brachytherapy) والعلاج بالنظائر المشعة الجهازية.", "intent": "مقارنة سريعة توضح أين يوضع المصدر الإشعاعي وكيف تتركز الجرعة في الطرق الثلاث (حزم موجهة، انخفاض سريع قرب الهدف، امتصاص وتوزيع بيولوجي).", "kw": ["External shaped beams", "Near/within target + rapid fall-off", "Biological uptake & distribution"]}, {"lec": 1, "id": "Q442", "ref": "PDF pp. 36-37 (p.1)", "q": "Q442. Distinguish acceptance testing, commissioning, routine QA and patient-specific QA in one sentence each.", "a": "Acceptance: verifies equipment specifications.\nCommissioning: characterizes the system for clinical use.\nRoutine QA: checks that performance remains within tolerance.\nPatient-specific QA: verifies delivery of the individual treatment plan.", "ar": "ميّز بين فحص القبول، والتهيئة/التشغيل السريري (Commissioning)، وضمان الجودة الروتيني، وضمان الجودة الخاص بالمريض بجملة واحدة لكل منها.", "intent": "تعريف وظيفة كل مرحلة بجملة واحدة دقيقة ومختصرة دون خلط بينها.", "kw": ["Equipment specifications", "Clinical characterization", "Within tolerance", "Individual plan delivery"]}, {"lec": 1, "id": "Q447", "ref": "PDF pp. 4-7 (p.1)", "q": "Q447. Distinguish electromagnetic radiation from particulate radiation and give one radiotherapy example of each.", "a": "Electromagnetic radiation consists of photons, such as therapeutic X-rays or gamma rays.\nParticulate radiation consists of particles, such as therapeutic electrons or protons.", "ar": "ميّز بين الإشعاع الكهرومغناطيسي والإشعاع الجسيمي مع إعطاء مثال واحد من العلاج الإشعاعي لكل منهما.", "intent": "ذكر طبيعة كل نوع (فوتونات مقابل جسيمات) مع مثال علاجي واحد صحيح لكل نوع.", "kw": ["Photons (X-rays / gamma)", "Particles (electrons / protons)"]}, {"lec": 1, "id": "Q463", "ref": "PDF pp. 30-33 (p.1)", "q": "Q463. Differentiate beam modulation from image guidance using one example of each.", "a": "Beam modulation changes beam fluence to shape the dose, as in IMRT or VMAT. IGRT verifies patient position and anatomy using imaging, for example CBCT.", "ar": "فرّق بين تعديل/تشكيل شدة الحزمة (Beam modulation) والتوجيه الصوري (Image guidance) مع مثال واحد لكل منهما.", "intent": "توضيح أن التعديل يغيّر تدفق الحزمة لتشكيل الجرعة، بينما التوجيه الصوري يتحقق من وضعية المريض وتشريحه بالتصوير.", "kw": ["Beam fluence (IMRT/VMAT)", "Position & anatomy verification (CBCT)"]}, {"lec": 2, "id": "Q407", "ref": "PDF pp. 19-21 (p.2)", "q": "Q407. Interpret the linear and quadratic components of the LQ model without treating them as literal counts of DNA breaks.", "a": "SF = exp[-(αD + βD²)]. The linear term αD is proportional to dose; the quadratic term βD² increases with the square of dose. Both are model components of cell killing, not direct counts of DNA breaks.", "ar": "فسّر المركّبين الخطّي والتربيعي في نموذج (LQ) دون اعتبارهما عدّاً حرفياً لانكسارات الـ DNA.", "intent": "كتابة المعادلة وتوضيح علاقة كل حد بالجرعة (D مقابل D²) والتأكيد أنهما مكونات رياضية لقتل الخلايا وليسا عدّاً مباشراً للكسور.", "kw": ["SF = exp[-(αD + βD²)]", "αD proportional to D", "βD² proportional to D²", "Not direct DNA break counts"]}, {"lec": 2, "id": "Q418", "ref": "PDF pp. 9-10 (p.2)", "q": "Q418. Describe isolated base damage, a single-strand break and a double-strand break.", "a": "Base damage: chemical alteration of a DNA base.\nSingle-strand break (SSB): break in one DNA strand.\nDouble-strand break (DSB): breaks in both DNA strands.", "ar": "صِف ضرر القاعدة المعزول، وكسر الشريط المفرد (SSB)، وكسر الشريط المزدوج (DSB).", "intent": "تعريف مباشر ومختصر لكل نوع من أضرار الـ DNA الثلاثة.", "kw": ["Chemical alteration of base", "SSB: one strand", "DSB: both strands"]}, {"lec": 2, "id": "Q423", "ref": "PDF pp. 11-12 (p.2)", "q": "Q423. Explain why HR availability is influenced by the cell cycle.", "a": "Homologous recombination (HR) requires an intact homologous DNA template. It is most available during S and G2 phases, when sister chromatids are available for repair.", "ar": "اشرح لماذا يتأثر توفر آلية إعادة التركيب المتماثل (HR) بدورة الخلية.", "intent": "لأنها تحتاج قالباً متماثلاً سليماً من الـ DNA، لذا تكون أكثر توفراً في طوري S وG2 عند وجود الكروماتيدات الشقيقة.", "kw": ["Intact homologous template", "S and G2 phases", "Sister chromatids"]}, {"lec": 2, "id": "Q438", "ref": "PDF pp. 22-25 (p.2)", "q": "Q438. Under the idealized LQ model, explain why increasing the number of equal fractions at fixed total dose can change cell survival even when proliferation is ignored.", "a": "With complete repair between fractions, -ln(SF) = αD + βD²/n. At a fixed total dose D, increasing the number of fractions n reduces the quadratic term while the linear term remains constant. Survival therefore increases for positive β.", "ar": "وفق نموذج LQ المثالي، اشرح لماذا زيادة عدد الجلسات المتساوية عند جرعة كلية ثابتة يغيّر بقاء الخلايا حتى مع تجاهل التكاثر.", "intent": "توضيح أثر زيادة n في تقليل الحد التربيعي (βD²/n) مع بقاء الحد الخطي ثابتاً، مما يرفع نسبة البقاء.", "kw": ["-ln(SF) = αD + βD²/n", "Increasing n reduces quadratic term", "Linear term constant -> survival increases"]}, {"lec": 3, "id": "Q415", "ref": "PDF pp. 27-28 (p.3)", "q": "Q415. Explain why a reference dosimetry result should state its beam quality, reference geometry, calibration and corrections.", "a": "Beam quality and geometry define the measurement conditions. The calibration coefficient relates detector response to the reference quantity. Correction factors account for effects such as temperature, pressure, polarity and recombination. These are necessary for accurate, reproducible dosimetry.", "ar": "اشرح لماذا يجب أن يذكر قياس الجرعات المرجعي جودة الحزمة، والهندسة المرجعية، والمعايرة، وعوامل التصحيح.", "intent": "ربط كل عنصر بدوره في دقة القياس وإمكانية تكراره (شروط القياس، معامل المعايرة، وعوامل التصحيح مثل الحرارة والضغط).", "kw": ["Measurement conditions", "Calibration coefficient", "Temp/pressure/polarity/recombination corrections"]}, {"lec": 3, "id": "Q431", "ref": "PDF pp. 17-22 (p.3)", "q": "Q431. Explain the relationship between kerma and collision kerma, and identify a condition favoring agreement with dose.", "a": "Kerma is the initial kinetic energy transferred to charged particles per unit mass. K = Kcol + Krad. Collision kerma excludes energy lost by radiative processes. Under charged-particle equilibrium (CPE) and suitable conditions, absorbed dose equals collision kerma.", "ar": "اشرح العلاقة بين الكيرما (Kerma) وكيرما التصادم (Collision kerma)، وحدّد الشرط الذي يرجّح تساويها مع الجرعة.", "intent": "تعريف الكيرما وكتابة K = Kcol + Krad وتحديد شرط اتزان الجسيمات المشحونة (CPE) لتساوي الجرعة مع Kcol.", "kw": ["K = Kcol + Krad", "Excludes radiative loss", "Charged-particle equilibrium (CPE)"]}, {"lec": 3, "id": "Q444", "ref": "PDF p. 25 (p.3)", "q": "Q444. Compare a useful application or property of a chamber, an integrating OSL/TLD dosimeter and a semiconductor detector.", "a": "Ionization chamber: reference dosimetry.\nOSL/TLD: integrates dose over an exposure period.\nSemiconductor detector: high spatial resolution, with response characteristics that must be considered.", "ar": "قارن تطبيقاً أو خاصية مفيدة لكل من غرفة التأيّن، ومقياس OSL/TLD التراكمي، وكاشف أشباه الموصلات.", "intent": "تحديد الميزة/الاستخدام الرئيسي لكل كاشف في العلاج الإشعاعي.", "kw": ["Chamber: reference dosimetry", "OSL/TLD: integrates dose", "Semiconductor: high spatial resolution"]}, {"lec": 3, "id": "Q460", "ref": "PDF pp. 8,13 (p.3)", "q": "Q460. Write the equations and SI units for exposure and absorbed dose, identifying the measured numerator in each.", "a": "Exposure: X = dQ/dm (C/kg); dQ is the absolute charge of ions of one sign produced in air; dm is the mass of air.\nAbsorbed dose: D = de/dm (Gy = J/kg); de is the mean energy imparted to matter; dm is the mass of that matter.", "ar": "اكتب معادلتي التعرّض والجرعة الممتصة ووحدتيهما في النظام الدولي، مع تحديد البسط المقاس في كل منهما.", "intent": "المعادلة + الوحدة (C/kg و Gy=J/kg) + تعريف البسط (dQ و de) والمقام (dm).", "kw": ["X = dQ/dm (C/kg)", "D = de/dm (Gy = J/kg)", "Define dQ & de"]}, {"lec": 4, "id": "Q432", "ref": "PDF p. 6 (p.4)", "q": "Q432. Describe the simplified mitochondrial apoptosis sequence from pro-death activation to cellular dismantling.", "a": "Cellular stress activates BAX/BAK, causing cytochrome c release from mitochondria. This activates caspases, which carry out controlled cellular dismantling during apoptosis.", "ar": "صِف التسلسل المبسط لموت الخلية المبرمج الميتوكوندري بدءاً من التنشيط وحتى تفكيك الخلية.", "intent": "التسلسل المختصر: إجهاد -> BAX/BAK -> إطلاق Cytochrome c -> تنشيط Caspases -> تفكيك منظم للخلية.", "kw": ["BAX/BAK activation", "Cytochrome c release", "Caspases dismantling"]}, {"lec": 4, "id": "Q434", "ref": "PDF pp. 10-12 (p.4)", "q": "Q434. Distinguish ATM-associated signaling from ATR-associated signaling and explain their common purpose.", "a": "ATM is commonly activated by DNA double-strand breaks; ATR responds mainly to replication stress. Both coordinate cell-cycle checkpoints and the DNA damage response.", "ar": "ميّز بين إشارات ATM وإشارات ATR واشرح هدفهما المشترك.", "intent": "ATM لكسور الشريط المزدوج، ATR لإجهاد التضاعف، وكلاهما ينسق نقاط التفتيش واستجابة ضرر الـ DNA.", "kw": ["ATM: double-strand breaks", "ATR: replication stress", "Checkpoints & DDR"]}, {"lec": 4, "id": "Q436", "ref": "PDF pp. 9-12 (p.4)", "q": "Q436. Identify two checkpoint locations and describe what damage-related delay at each accomplishes.", "a": "G1/S checkpoint: delays DNA replication to allow damage assessment and repair.\nG2/M checkpoint: delays cell division when DNA damage remains.\nThe intra-S checkpoint also monitors DNA copying.", "ar": "حدّد موقعين لنقاط تفتيش دورة الخلية واشرح ما يحققه التأخير الناتج عن الضرر في كل منهما.", "intent": "نقطة G1/S (تأخير التضاعف للإصلاح) ونقطة G2/M (تأخير الانقسام عند بقاء الضرر).", "kw": ["G1/S: delays replication", "G2/M: delays division", "Intra-S optional mention"]}, {"lec": 4, "id": "Q437", "ref": "PDF pp. 5-7 (p.4)", "q": "Q437. Explain how oxidative injury to mitochondrial DNA and membrane lipids can influence different aspects of cell function.", "a": "Mitochondrial DNA damage may affect ATP production and cellular stress signaling. Lipid peroxidation in the cell membrane may alter membrane permeability and receptor signaling.", "ar": "اشرح كيف يمكن للإصابة التأكسدية لـ DNA الميتوكوندريا ودهون الغشاء أن تؤثر في جوانب مختلفة من وظيفة الخلية.", "intent": "ربط ضرر الميتوكوندريا بـ ATP وإشارات الإجهاد، وأكسدة دهون الغشاء بالنفاذية وإشارات المستقبلات.", "kw": ["mtDNA: ATP & stress signaling", "Lipid peroxidation: permeability & receptors"]}, {"lec": 5, "id": "Q406", "ref": "PDF pp. 6-7 (p.5)", "q": "Q406. Explain how sustained proliferative signaling and resistance to cell death can have complementary effects on a tumor population.", "a": "Sustained proliferative signaling increases cell growth and division. Resistance to cell death reduces loss of cells. Together they support expansion and survival of the tumor population.", "ar": "اشرح كيف يكون لإشارات التكاثر المستمر ومقاومة موت الخلية أثران متكاملان على مجتمع خلايا الورم.", "intent": "الأول يزيد عدد الخلايا بالنمو والانقسام، والثاني يقلل فقدانها، فيدعمان معاً التوسع والبقاء.", "kw": ["Increases growth & division", "Reduces cell loss", "Expansion & survival"]}, {"lec": 5, "id": "Q433", "ref": "PDF p. 5 (p.5)", "q": "Q433. Explain initiation, clonal expansion and progression in the multistep model of carcinogenesis.", "a": "Initiation: a heritable cellular alteration.\nClonal expansion: proliferation of altered cells with a selective advantage.\nProgression: accumulation of further changes favoring malignant behavior.", "ar": "اشرح مراحل البدء (Initiation)، والتوسع النسيلي، والتطور (Progression) في نموذج التسرطن متعدد الخطوات.", "intent": "تعريف المراحل الثلاث بالترتيب وبدقة ومختصر مفيد.", "kw": ["Initiation: heritable alteration", "Clonal expansion: selective advantage", "Progression: malignant behavior"]}, {"lec": 5, "id": "Q461", "ref": "PDF p. 6 (p.5)", "q": "Q461. Explain the functional difference between an activated oncogene, a lost tumor suppressor and a defective DNA-repair gene.", "a": "Activated oncogene: increases growth signaling.\nLoss of a tumor suppressor: removes growth restraints.\nDefective DNA-repair gene: impairs repair and increases genomic instability.", "ar": "اشرح الفرق الوظيفي بين الجين المسرطن المنشّط، وفقدان جين كابح للورم، وتعطّل جين إصلاح الـ DNA.", "intent": "تحديد الأثر الوظيفي المباشر لكل فئة من الجينات الثلاث.", "kw": ["Oncogene: growth signaling", "Tumor suppressor: removes restraints", "DNA-repair gene: genomic instability"]}, {"lec": 6, "id": "Q405", "ref": "PDF p. 14 (p.6)", "q": "Q405. Explain the distinct purpose of GTV, CTV, ITV and PTV.", "a": "GTV: gross demonstrable disease.\nCTV: clinical extent including possible microscopic spread.\nITV: accounts for relevant internal motion.\nPTV: accounts for setup and other geometric uncertainties.", "ar": "اشرح الغرض المميز لكل من GTV وCTV وITV وPTV.", "intent": "تعريف الحجوم الأربعة بدقة وتمييز دور كل حجم في التخطيط.", "kw": ["GTV: gross disease", "CTV: microscopic spread", "ITV: internal motion", "PTV: setup uncertainties"]}, {"lec": 6, "id": "Q424", "ref": "PDF pp. 19-20 (p.6)", "q": "Q424. Identify three independent categories of error that cannot be excluded by a satisfactory machine-output check alone.", "a": "1. Incorrect patient identification or prescription.\n2. Errors in target delineation or treatment planning.\n3. Errors in patient setup or internal anatomy.\nCorrect output alone does not rule out these errors.", "ar": "حدّد ثلاث فئات مستقلة من الأخطاء لا يمكن استبعادها بمجرد نجاح فحص خرج الجهاز.", "intent": "ذكر أخطاء خارج نطاق خرج الجهاز: هوية المريض/الوصفة، تحديد الهدف/التخطيط، ووضعية المريض/التشريح الداخلي.", "kw": ["Patient ID / prescription", "Delineation / planning", "Setup / internal anatomy"]}, {"lec": 6, "id": "Q426", "ref": "PDF pp. 8-10 (p.6)", "q": "Q426. Distinguish TCP and NTCP and identify two factors that influence each.", "a": "TCP: probability of local tumor control; influenced by tumor burden and dose distribution.\nNTCP: probability of a specified normal-tissue complication; influenced by irradiated organ volume and dose distribution.", "ar": "ميّز بين TCP وNTCP وحدّد عاملين يؤثران في كل منهما.", "intent": "تعريف احتمالية السيطرة على الورم ومضاعفات الأنسجة السليمة مع عاملين لكل واحدة.", "kw": ["TCP: burden & dose", "NTCP: irradiated volume & dose"]}, {"lec": 6, "id": "Q462", "ref": "PDF p. 3 (p.6)", "q": "Q462. Define curative, adjuvant and palliative treatment intent.", "a": "Curative: aims to eradicate disease.\nAdjuvant: reduces recurrence risk after another treatment.\nPalliative: relieves symptoms such as pain or bleeding.", "ar": "عرّف الغرض العلاجي الشافي (Curative)، والمساعد (Adjuvant)، والتلطيفي (Palliative).", "intent": "تعريف مختصر وواضح لهدف كل نوع من العلاج.", "kw": ["Curative: eradicate disease", "Adjuvant: reduce recurrence", "Palliative: relieve symptoms"]}, {"lec": 7, "id": "Q409", "ref": "PDF pp. 15-16 (p.7)", "q": "Q409. Differentiate the functions of jaws, MLC and transmission monitor chamber.", "a": "Jaws: define rectangular field boundaries.\nMLC: shapes irregular fields and modulates fluence.\nTransmission monitor chamber: monitors beam output, supports termination and monitors beam symmetry.", "ar": "فرّق بين وظائف الفكوك (Jaws)، ومعدد الأوراق (MLC)، وغرفة المراقبة الناقلة (Transmission monitor chamber).", "intent": "تحديد الوظيفة الأساسية لكل جزء من أجزاء رأس المعجل الخطي.", "kw": ["Jaws: rectangular field", "MLC: irregular & fluence", "Monitor chamber: output/termination/symmetry"]}, {"lec": 7, "id": "Q411", "ref": "PDF pp. 9-12 (p.7)", "q": "Q411. Describe the roles of the electron gun, RF source, waveguide and photon target.", "a": "Electron gun: produces and injects electrons.\nRF source: supplies microwave energy.\nWaveguide: accelerates electrons.\nPhoton target: converts electron kinetic energy into bremsstrahlung photons.", "ar": "صِف أدوار مدفع الإلكترونات، ومصدر التردد الراديوي (RF)، وموجّه الموجات (Waveguide)، وهدف الفوتونات.", "intent": "تحديد دور كل مكوّن أساسي في مسار إنتاج الحزمة داخل الـ LINAC.", "kw": ["Gun: inject electrons", "RF: microwave energy", "Waveguide: accelerate", "Target: bremsstrahlung photons"]}, {"lec": 7, "id": "Q446", "ref": "PDF pp. 13-14 (p.7)", "q": "Q446. Distinguish the purpose of a photon flattening filter from an electron scattering foil or scanning system.", "a": "A photon flattening filter compensates for the forward-peaked fluence to produce a relatively flat reference profile. An electron scattering foil or scanning system broadens the electron beam.", "ar": "ميّز بين غرض مرشح تسوية الفوتونات، ورقاقة تشتيت الإلكترونات أو نظام المسح.", "intent": "الفلتر يسوّي التدفق الفوتوني المدبب للأمام، بينما رقاقة التشتيت/المسح توسّع حزمة الإلكترونات.", "kw": ["Flattening filter: flat profile", "Scattering foil: broadens electrons"]}, {"lec": 8, "id": "Q429", "ref": "PDF pp. 19-20 (p.8)", "q": "Q429. Explain why D95%, V20Gy, HI and Paddick CI provide complementary rather than interchangeable information.", "a": "D95%: dose received by at least 95% of the structure.\nV20Gy: volume receiving at least 20 Gy.\nHI = (D2% - D98%) / D50%: dose uniformity within the target.\nPaddick CI: conformity of the prescription isodose volume to the target. Each measures a different aspect of the plan.", "ar": "اشرح لماذا توفّر مؤشرات D95% وV20Gy وHI وPaddick CI معلومات متكاملة وليست بديلة عن بعضها.", "intent": "تعريف المؤشرات الأربعة ومعادلة HI وبيان أن كل مؤشر يقيس جانباً مختلفاً من جودة الخطة.", "kw": ["D95% & V20Gy", "HI = (D2% - D98%) / D50%", "Paddick CI: conformity"]}, {"lec": 8, "id": "Q435", "ref": "PDF pp. 4-7 (p.8)", "q": "Q435. Explain how slice thickness, mAs and kVp each influence CT information used in radiotherapy.", "a": "Slice thickness affects voxel sampling and spatial resolution. mAs influences quantum noise. kVp affects attenuation contrast and CT-number calibration. A consistent CT protocol is required.", "ar": "اشرح كيف يؤثر كل من سمك الشريحة، وmAs، وkVp على معلومات صورة CT المستخدمة في العلاج الإشعاعي.", "intent": "ربط كل معامل بتأثيره المحدد (الدقة المكانية، الضوضاء الكمية، التباين ومعايرة أرقام CT).", "kw": ["Slice thickness: spatial resolution", "mAs: quantum noise", "kVp: contrast & CT calibration"]}, {"lec": 8, "id": "Q441", "ref": "PDF pp. 6-7 (p.8)", "q": "Q441. State the approximate HU values for air and water and explain what HU represents.", "a": "Water ≈ 0 HU; air ≈ -1000 HU.\nHU = 1000(μ - μwater)/μwater. It describes relative linear attenuation at CT imaging energies, not electron density directly.", "ar": "اذكر القيم التقريبية لـ HU لكل من الهواء والماء واشرح ماذا تمثل وحدة هاونسفيلد (HU).", "intent": "القيم (0 و -1000) والمعادلة والتوضيح أنها تمثل معامل التوهين الخطي النسبي وليس كثافة الإلكترونات مباشرة.", "kw": ["Water ≈ 0, Air ≈ -1000", "HU = 1000(μ - μwater)/μwater", "Linear attenuation, not electron density"]}, {"lec": 8, "id": "Q458", "ref": "PDF pp. 9-10 (p.8)", "q": "Q458. Differentiate rigid and deformable registration and state one reason why registration accuracy must be inspected.", "a": "Rigid registration uses translation and rotation. Deformable registration estimates local anatomical changes. Registration must be inspected using anatomical landmarks and the target region to avoid incorrect alignment.", "ar": "فرّق بين المطابقة الصلبة (Rigid) والمطابقة المرنة (Deformable) واذكر سبباً واحداً لضرورة فحص دقة المطابقة.", "intent": "إزاحة ودوران فقط مقابل تقدير تغيرات تشريحية موضعية، مع فحص المعالم التشريحية لتجنب خطأ المحاذاة.", "kw": ["Rigid: translation & rotation", "Deformable: local changes", "Inspect anatomical landmarks"]}];
+    const STORAGE_KEY = "rt_mistakes_final30_v1";
+
+    let soundEnabled = true;
+    let selectedLecs = new Set([1,2,3,4,5,6,7,8]);
+    let timerSeconds = 120;
+    let timerInterval = null;
+    let remainingSec = 0;
+    let qStartMs = 0;
+    let hasActiveSession = false;
+
+    let queue = [];
+    let currentCard = null;
+    let isRevealed = false;
+    let isTransitioning = false;
+    let totalInSession = 0;
+    let answeredCount = 0;
+    let okCount = 0;
+    let badCount = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let totalTimeSec = 0;
+    let showKeywords = false;
+    let audioCtx = null;
+
+    /* Drag state */
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragDX = 0;
+    let dragMoved = false;
+
+    /* Web Audio (smooth, no harsh clicks) */
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur = 0.18, delay = 0, vol = 0.075, type = "sine") {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.016);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+    function playWhoosh(up = true) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const dur = 0.22;
+      const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const flt = ctx.createBiquadFilter(); flt.type = "bandpass"; flt.Q.value = 1.5;
+      const now = ctx.currentTime;
+      flt.frequency.setValueAtTime(up ? 280 : 1100, now);
+      flt.frequency.exponentialRampToValueAtTime(up ? 1450 : 260, now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.09, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start(now); src.stop(now + dur);
+    }
+    function playChime() {
+      playTone(523.25, 0.26, 0, 0.075, "sine");
+      playTone(659.25, 0.28, 0.05, 0.07, "sine");
+      playTone(783.99, 0.36, 0.11, 0.075, "triangle");
+    }
+    function playFanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, 0.4, i * 0.065, 0.085, "triangle"));
+      playWhoosh(true);
+    }
+    function playSoftFail() {
+      playWhoosh(false);
+      playTone(220, 0.22, 0.02, 0.065, "sine");
+      playTone(164.8, 0.26, 0.1, 0.07, "triangle");
+    }
+    function playSoftSelect(idx) {
+      const s = [392, 440, 493.88, 523.25, 587.33, 659.25, 739.99, 783.99];
+      playTone(s[Math.min(idx, s.length - 1)] || 440, 0.14, 0, 0.06, "sine");
+    }
+    function haptic(p = 22) { if (navigator.vibrate) try { navigator.vibrate(p); } catch {} }
+
+    function toggleSound(btn) {
+      soundEnabled = !soundEnabled;
+      btn.classList.toggle("muted", !soundEnabled);
+      document.getElementById("sound-on-svg").style.display = soundEnabled ? "block" : "none";
+      document.getElementById("sound-off-svg").style.display = soundEnabled ? "none" : "block";
+      if (soundEnabled) playSoftSelect(5);
+    }
+
+    function loadMistakes() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+    }
+    function saveMistakes(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      updateMistakesBadge();
+    }
+    function updateMistakesBadge() {
+      const n = loadMistakes().length;
+      const el = document.getElementById("mistakes-count");
+      el.textContent = n;
+      el.classList.toggle("zero", n === 0);
+    }
+
+    function pauseTimer() { clearInterval(timerInterval); timerInterval = null; }
+
+    function navTo(id) {
+      pauseTimer();
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById("screen-" + id).classList.add("active");
+      const inQuiz = (id === "quiz");
+      document.getElementById("arc-right").style.display = inQuiz ? "flex" : "none";
+      document.getElementById("arc-left").style.display = inQuiz ? "flex" : "none";
+      document.getElementById("session-prog-wrap").style.display = inQuiz ? "block" : "none";
+      if (!inQuiz) {
+        document.getElementById("floating-bomb").classList.add("hidden");
+        document.getElementById("streak-pill").style.display = "none";
+      }
+      if (id === "home") { hasActiveSession = false; document.getElementById("counter-txt").textContent = "تحدى نفسك"; }
+      if (id === "mistakes") {
+        document.getElementById("counter-txt").textContent = "الأخطاء";
+        document.getElementById("return-card-btn").style.display = (hasActiveSession && currentCard) ? "inline-block" : "none";
+      }
+      if (id === "summary") { hasActiveSession = false; document.getElementById("counter-txt").textContent = "النتيجة"; }
+    }
+
+    function returnToActiveCard() {
+      if (!hasActiveSession || !currentCard) return;
+      playSoftSelect(4);
+      navTo("quiz");
+      document.getElementById("counter-txt").textContent = `${Math.min(answeredCount + 1, totalInSession)} / ${totalInSession}`;
+      const sp = document.getElementById("streak-pill");
+      sp.style.display = "inline-block";
+      sp.textContent = `🔥 ${streak}`;
+      resumeFuseTimer();
+    }
+
+    function renderLecGrid() {
+      const grid = document.getElementById("lec-grid");
+      grid.innerHTML = LECTURES.map(l => `
+        <button class="lec-chip ${selectedLecs.has(l.id) ? 'selected' : ''}" onclick="toggleLec(${l.id}, this)">L${l.id}</button>
+      `).join("");
+      document.getElementById("sel-count-label").textContent = `${selectedLecs.size} محددة`;
+    }
+    function toggleLec(id, btn) {
+      if (selectedLecs.has(id)) { selectedLecs.delete(id); btn.classList.remove("selected"); playSoftSelect(0); }
+      else { selectedLecs.add(id); btn.classList.add("selected"); playSoftSelect(selectedLecs.size - 1); }
+      document.getElementById("sel-count-label").textContent = `${selectedLecs.size} محددة`;
+    }
+    function quickSelect(ids) { selectedLecs = new Set(ids); renderLecGrid(); playSoftSelect(selectedLecs.size - 1); }
+    function pickTimer(btn, sec) {
+      playSoftSelect(3); timerSeconds = sec;
+      document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function showHud(text, type = "") {
+      const hud = document.getElementById("floating-hud");
+      hud.textContent = text;
+      hud.className = "floating-hud " + type;
+      void hud.offsetWidth;
+      hud.classList.add("show");
+      clearTimeout(showHud._t);
+      showHud._t = setTimeout(() => hud.classList.remove("show"), 1150);
+    }
+
+    function startChallenge(customList = null) {
+      if (!customList && selectedLecs.size === 0) return alert("حدد محاضرة واحدة على الأقل.");
+      playChime();
+      const pool = customList ? customList : QUESTIONS.filter(q => selectedLecs.has(q.lec));
+      showKeywords = customList ? true : (selectedLecs.size <= 2);
+      queue = shuffle(pool);
+      totalInSession = queue.length;
+      answeredCount = 0; okCount = 0; badCount = 0; streak = 0; bestStreak = 0; totalTimeSec = 0;
+      hasActiveSession = true;
+      navTo("quiz");
+      nextCard();
+    }
+
+    function updateProgressBar() {
+      const pct = totalInSession ? Math.min(100, (answeredCount / totalInSession) * 100) : 0;
+      document.getElementById("session-prog-fill").style.width = `${pct}%`;
+    }
+
+    function renderFaces() {
+      document.getElementById("card-front-body").innerHTML = `
+        <div class="exam-q">${currentCard.q}</div>
+        <div class="tap-hint">اضغط لقلب البطاقة • اسحب يمين (صح) أو يسار (خطأ)</div>
+      `;
+      const kwHtml = (showKeywords && currentCard.kw)
+        ? `<div class="kw-row">${currentCard.kw.map(k => `<span class="kw-pill">${k}</span>`).join("")}</div>`
+        : "";
+      document.getElementById("card-back-body").innerHTML = `
+        <div class="answer-stack">
+          <div class="model-box"><div class="model-label">Model Answer</div>${currentCard.a}</div>
+          <div class="ar-box"><strong>ترجمة السؤال:</strong>${currentCard.ar}</div>
+          <div class="ar-box"><strong>شنو يريد الدكتور من السؤال:</strong>${currentCard.intent}</div>
+          ${kwHtml}
+        </div>
+        <div class="tap-hint">اضغط للرجوع للسؤال</div>
+      `;
+    }
+
+    function nextCard() {
+      pauseTimer();
+      if (queue.length === 0) { showSummary(); return; }
+      currentCard = queue.shift();
+      isRevealed = false;
+      isTransitioning = false;
+      dragDX = 0;
+      qStartMs = Date.now();
+
+      const stage = document.getElementById("card-stage");
+      const shell = document.getElementById("card-shell");
+      stage.classList.remove("stage-expanded");
+      shell.classList.remove("flipped", "expanded", "dragging", "exit-ok", "exit-bad", "exit-skip", "enter-anim");
+      shell.style.transform = "";
+      shell.style.opacity = "";
+      resetDragPreview();
+
+      void shell.offsetWidth;
+      shell.classList.add("enter-anim");
+
+      document.getElementById("counter-txt").textContent = `${Math.min(answeredCount + 1, totalInSession)} / ${totalInSession}`;
+      const sp = document.getElementById("streak-pill");
+      sp.style.display = "inline-block";
+      sp.textContent = `🔥 ${streak}`;
+
+      updateProgressBar();
+      renderFaces();
+
+      remainingSec = timerSeconds;
+      resumeFuseTimer();
+    }
+
+    function toggleCardFlip() {
+      if (!currentCard || isTransitioning) return;
+      const toAnswer = !isRevealed;
+      isRevealed = toAnswer;
+      playWhoosh(toAnswer);
+
+      const stage = document.getElementById("card-stage");
+      const shell = document.getElementById("card-shell");
+      shell.classList.toggle("flipped", toAnswer);
+      shell.classList.toggle("expanded", toAnswer);
+      stage.classList.toggle("stage-expanded", toAnswer);
+    }
+
+    function resumeFuseTimer() {
+      pauseTimer();
+      const bomb = document.getElementById("floating-bomb");
+      const svgs = document.querySelectorAll(".fuse-svg");
+      bomb.classList.remove("danger");
+      document.querySelectorAll(".fuse-rect-sync").forEach(r => r.classList.remove("danger"));
+
+      if (timerSeconds === 0) {
+        bomb.classList.add("hidden");
+        svgs.forEach(s => s.style.display = "none");
+        return;
+      }
+
+      bomb.classList.remove("hidden");
+      svgs.forEach(s => s.style.display = "block");
+      updateFuseUI();
+
+      timerInterval = setInterval(() => {
+        remainingSec--;
+        updateFuseUI();
+        if (remainingSec <= 20 && remainingSec > 0) {
+          bomb.classList.add("danger");
+          document.querySelectorAll(".fuse-rect-sync").forEach(r => r.classList.add("danger"));
+        }
+        if (remainingSec <= 0) {
+          pauseTimer();
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateFuseUI() {
+      const m = String(Math.floor(Math.max(0, remainingSec) / 60)).padStart(2, "0");
+      const s = String(Math.max(0, remainingSec) % 60).padStart(2, "0");
+      document.getElementById("timer-num").textContent = `${m}:${s}`;
+      const ratio = Math.max(0, remainingSec / timerSeconds);
+      const offset = 1000 * (1 - ratio);
+      document.querySelectorAll(".fuse-rect-sync").forEach(r => r.style.strokeDashoffset = offset);
+    }
+
+    function handleTimeout() {
+      playSoftFail();
+      haptic(30);
+      showHud("خلص الوقت — راح تنعاد بعد شوية", "skip");
+      // Re-queue in same session ONLY (never added to mistakes!)
+      const pos = Math.min(queue.length, 3);
+      queue.splice(pos, 0, currentCard);
+      triggerExit("skip", false);
+    }
+
+    function skipCard() {
+      if (!currentCard || isTransitioning) return;
+      pauseTimer();
+      playWhoosh(false);
+      showHud("تخطي — ترجعلك بنفس الجلسة", "skip");
+      const pos = Math.min(queue.length, 4);
+      queue.splice(pos, 0, currentCard);
+      triggerExit("skip", false);
+    }
+
+    function addMistake(card) {
+      const list = loadMistakes();
+      if (!list.some(m => m.id === card.id)) { list.push(card); saveMistakes(list); }
+    }
+
+    function spawnConfetti(count = 36) {
+      const layer = document.getElementById("confetti-layer");
+      const colors = ["#244061", "#d4a14f", "#22c55e", "#3b82f6", "#f59e0b", "#ef4444"];
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement("div");
+        p.className = "confetti-piece";
+        const left = i % 2 === 0;
+        p.style.left = left ? `${Math.random() * 32}%` : `${68 + Math.random() * 32}%`;
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty("--dx", `${(left ? 1 : -1) * (40 + Math.random() * 210)}px`);
+        p.style.setProperty("--rot", `${360 + Math.random() * 720}deg`);
+        p.style.setProperty("--dur", `${1.05 + Math.random() * 0.85}s`);
+        layer.appendChild(p);
+        setTimeout(() => p.remove(), 2100);
+      }
+    }
+
+    function showMilestoneCelebration(currentStreak, onDone) {
+      pauseTimer();
+      const ov = document.getElementById("celebrate-overlay");
+      document.getElementById("cel-emoji").textContent = currentStreak >= 4 ? "🏆👏🔥" : "👏✨";
+      document.getElementById("cel-title").textContent = currentStreak >= 4 ? "بطل والله! إبداع مستمر" : "عاشت إيدك!";
+      document.getElementById("cel-sub").textContent = `${currentStreak} إجابات صحيحة متتالية`;
+      ov.classList.add("show");
+      playFanfare();
+      spawnConfetti(65);
+      setTimeout(() => {
+        ov.classList.remove("show");
+        setTimeout(onDone, 180);
+      }, 1150);
+    }
+
+    function triggerExit(mode, celebrateAfter) {
+      isTransitioning = true;
+      const shell = document.getElementById("card-shell");
+      shell.classList.remove("dragging");
+      shell.style.transform = "";
+      shell.style.opacity = "";
+
+      if (mode === "ok") {
+        document.getElementById("arc-right").style.opacity = "1";
+        shell.classList.add("exit-ok");
+      } else if (mode === "bad") {
+        document.getElementById("arc-left").style.opacity = "1";
+        shell.classList.add("exit-bad");
+      } else {
+        shell.classList.add("exit-skip");
+      }
+
+      setTimeout(() => {
+        resetDragPreview();
+        if (celebrateAfter) showMilestoneCelebration(streak, nextCard);
+        else nextCard();
+      }, 380);
+    }
+
+    function markAnswer(correct) {
+      if (!currentCard || isTransitioning) return;
+      pauseTimer();
+      const elapsed = Math.max(1, Math.round((Date.now() - qStartMs) / 1000));
+      totalTimeSec += elapsed;
+
+      if (correct) {
+        okCount++; answeredCount++; streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        const sp = document.getElementById("streak-pill");
+        sp.textContent = `🔥 ${streak}`;
+        sp.classList.add("bump"); setTimeout(() => sp.classList.remove("bump"), 260);
+        playWhoosh(true); playChime(); haptic(22); spawnConfetti(28);
+        showHud("صح ✓ ممتاز", "ok");
+        triggerExit("ok", streak % 2 === 0);
+      } else {
+        badCount++; answeredCount++; streak = 0;
+        playSoftFail(); haptic([30, 25, 30]);
+        addMistake(currentCard);
+        showHud("خطأ ✕ انحفظ بالملف", "bad");
+        const pos = Math.min(queue.length, 3);
+        queue.splice(pos, 0, currentCard);
+        triggerExit("bad", false);
+      }
+    }
+
+    /* Interactive 1:1 Drag & Live Arc Preview */
+    function resetDragPreview() {
+      document.getElementById("tint-ok").style.opacity = "0";
+      document.getElementById("tint-bad").style.opacity = "0";
+      const r = document.getElementById("arc-right");
+      const l = document.getElementById("arc-left");
+      r.style.opacity = "0.22"; r.style.transform = "translateY(-50%) scale(1)";
+      l.style.opacity = "0.22"; l.style.transform = "translateY(-50%) scale(1)";
+    }
+
+    function updateDragPreview(dx) {
+      const ratio = Math.min(1, Math.abs(dx) / 120);
+      const r = document.getElementById("arc-right");
+      const l = document.getElementById("arc-left");
+      if (dx > 6) {
+        document.getElementById("tint-ok").style.opacity = String(ratio);
+        document.getElementById("tint-bad").style.opacity = "0";
+        r.style.opacity = String(0.22 + ratio * 0.78);
+        r.style.transform = `translateY(-50%) scale(${1 + ratio * 0.2})`;
+        l.style.opacity = "0.18";
+      } else if (dx < -6) {
+        document.getElementById("tint-bad").style.opacity = String(ratio);
+        document.getElementById("tint-ok").style.opacity = "0";
+        l.style.opacity = String(0.22 + ratio * 0.78);
+        l.style.transform = `translateY(-50%) scale(${1 + ratio * 0.2})`;
+        r.style.opacity = "0.18";
+      } else {
+        resetDragPreview();
+      }
+    }
+
+    (function bindDrag() {
+      const shell = document.getElementById("card-shell");
+      shell.addEventListener("pointerdown", (e) => {
+        if (!currentCard || isTransitioning) return;
+        dragging = true; dragMoved = false; dragDX = 0;
+        dragStartX = e.clientX; dragStartY = e.clientY;
+        shell.classList.add("dragging");
+        shell.setPointerCapture(e.pointerId);
+      });
+      shell.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 9) dragMoved = true;
+        if (!dragMoved) return;
+        dragDX = dx;
+        const rot = Math.max(-18, Math.min(18, dx * 0.085));
+        shell.style.transform = `translate3d(${dx}px, ${dy * 0.25}px, 0) rotate(${rot}deg)`;
+        updateDragPreview(dx);
+      });
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        shell.classList.remove("dragging");
+        if (!dragMoved) {
+          toggleCardFlip();
+          return;
+        }
+        if (dragDX > 96) {
+          markAnswer(true);
+        } else if (dragDX < -96) {
+          markAnswer(false);
+        } else {
+          // Smooth spring snap-back
+          shell.style.transform = "";
+          resetDragPreview();
+        }
+      }
+      shell.addEventListener("pointerup", endDrag);
+      shell.addEventListener("pointercancel", endDrag);
+    })();
+
+    function showSummary() {
+      playFanfare(); spawnConfetti(90);
+      document.getElementById("st-ok").textContent = okCount;
+      document.getElementById("st-bad").textContent = badCount;
+      document.getElementById("st-avg").textContent = `${Math.round(totalTimeSec / Math.max(1, okCount + badCount))}s`;
+      document.getElementById("st-best").textContent = bestStreak;
+      navTo("summary");
+    }
+
+    function openMistakes() {
+      playSoftSelect(4);
+      const list = loadMistakes();
+      const container = document.getElementById("mistakes-list");
+      if (!list.length) {
+        container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:24px;">لا توجد أخطاء مسجلة حالياً.</div>`;
+      } else {
+        container.innerHTML = list.map(m => `
+          <div class="mistake-item" id="mi-${m.id}">
+            <input type="checkbox" class="m-check" data-id="${m.id}" checked />
+            <div class="m-content">
+              <div class="m-q">${m.q}</div>
+              <div class="m-a">${m.a}</div>
+            </div>
+            <button class="m-del" title="حذف السؤال" onclick="deleteMistake('${m.id}')">🗑</button>
+          </div>
+        `).join("");
+      }
+      navTo("mistakes");
+    }
+
+    function deleteMistake(id) {
+      playSoftFail();
+      const list = loadMistakes().filter(m => m.id !== id);
+      saveMistakes(list);
+      const row = document.getElementById("mi-" + id);
+      if (row) row.remove();
+      if (!list.length) openMistakes();
+    }
+
+    function practiceMistakes() {
+      const list = loadMistakes();
+      if (!list.length) return alert("ملف الأخطاء فارغ.");
+      startChallenge(list);
+    }
+
+    function exportSelectedPDF() {
+      const checks = [...document.querySelectorAll(".m-check:checked")].map(c => c.dataset.id);
+      const list = loadMistakes().filter(m => checks.includes(m.id));
+      if (!list.length) return alert("حدد سؤالاً واحداً على الأقل للتصدير.");
+      document.getElementById("print-area").innerHTML = list.map(m => `
+        <div class="p-item"><div class="p-q">${m.q}</div><div class="p-a">${m.a}</div></div>
+      `).join("");
+      window.print();
+    }
+
+    renderLecGrid();
+    updateMistakesBadge();
+  </script>
+</body>
+</html>
